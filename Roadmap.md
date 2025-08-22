@@ -203,9 +203,9 @@ Use this checklist when proposing/adding functionality:
 1. **Open an issue first** describing: scope, config, failure modes, and why it fits **Core** or **Middlewares** per the rules. Link precedents.
 2. **Prefer the smallest viable surface**: a couple of options with sensible defaults.
 3. **No external dependencies in Core.** If a feature requires them, it belongs in `goflash/middlewares`.
-4. **Interoperability beats invention.** If `net/http` already provides a primitive, wrap it cleanly rather than reinventing. ([[Go Packages](https://pkg.go.dev/net/http/pprof?utm_source=chatgpt.com)][23])
-5. **Documentation is part of the task.** Each item should land with a short rationale, configuration table, and one runnable example in the examples repo (no code here in the roadmap). ([[GitHub](https://github.com/goflash/flash)][1])
-6. **Naming & API review**: maintainers review for clarity and alignment with the core philosophy before merge. ([[GitHub](https://github.com/goflash/flash)][1])
+4. **Interoperability beats invention.** If `net/http` already provides a primitive, wrap it cleanly rather than reinventing.
+5. **Documentation is part of the task.** Each item should land with a short rationale, configuration table, and one runnable example in the examples repo (no code here in the roadmap).
+6. **Naming & API review**: maintainers review for clarity and alignment with the core philosophy before merge.
 
 ---
 
