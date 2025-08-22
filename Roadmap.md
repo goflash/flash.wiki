@@ -220,12 +220,6 @@ Use this checklist when proposing/adding functionality:
 
 ---
 
-### Notes on current state vs. this roadmap
-
-* Flash’s README lists a broad set of capabilities, including some integrations that **this roadmap recommends hosting in `goflash/middlewares`** (e.g., OpenTelemetry, exporters, advanced reverse proxying, Swagger UI). This keeps the core consistent with the “minimal, explicit” philosophy, while still **embracing a rich ecosystem** around Flash. Track and coordinate any relocations via issues/PRs.
-
----
-
 ## Why Flash “has a place in the sun”
 
 Flash deliberately **combines the best parts** of today’s popular stacks:
