@@ -1,275 +1,235 @@
-# GoFlash Roadmap
+# Flash — Philosophy, Rules, and Roadmap
 
-This document outlines the long-term product and engineering roadmap for GoFlash.
+## 1) Philosophy: what Flash **is**
 
----
+* **Standard‑library first.** Flash is 100% `net/http`: fully compatible with the Go ecosystem and easy to interop/mount any `http.Handler`.
+* **Minimal, explicit core.** A tiny, composable API that’s easy to learn and hard to misuse. Advanced capabilities live in middlewares and examples.
+* **Ergonomics without magic.** Clean context helpers, clear routing and middleware chaining inspired by Gin/Fiber—kept small and predictable. 
+* **Production‑ready semantics.** Correct HTTP behavior, security‑minded defaults, graceful shutdown, and interop with common tooling.
 
-## 0) Executive summary
+## 2) Decision rules: **Core** or **Middlewares repo**?
 
-GoFlash aims to combine Fiber-like ergonomics and speed with the compatibility and reliability of net/http. The core is intentionally small and explicit; middleware provides production features; examples demonstrate patterns. Our north star is a minimal, composable, standard-library-first framework with high performance and great DX.
+Use this checklist when proposing/adding functionality:
 
-Key themes for the next milestones:
+**Put it in *Core* if** most answers are “yes”:
 
-- **P0**: Core hardening (security headers, real client IP, request size limits, conditional responses), API stabilizations, docs/examples completeness, and interop polish
-- **P1**: Developer experience upgrades (form/query binding, testing helpers, content negotiation), security and caching helpers
-- **P2**: Ecosystem integrations maintained outside the core (auth/JWT/OAuth2, Prometheus, GraphQL, gRPC-gateway, swagger/openapi, advanced stores)
+* It’s a **universal HTTP concern** (applies to the majority of apps).
+* It **directly expresses HTTP semantics** or correctness (e.g., conditional requests, headers shaping, request shaping).
+* It has **no heavy external dependencies** and exposes a **small configuration surface**.
+* It **improves safety** (security headers, trusted proxies) or **interop** (mounting `http.Handler`).
+* It fits the **clean, minimal API** and stays within the philosophy above.
 
----
+**Put it in <https://github.com/goflash/examples> if** any of these apply:
 
-## 1) Framework backlog by priority
-
-Legend: P0 (must-have for 1.0), P1 (high-value next), P2 (nice-to-have). “Core” means in <https://github.com/goflash/flash> repo; “External” means separate module/repo under goflash org where appropriate.
-
-### P0 – Must-have for a stable 2.0
-
-- Real IP and Trusted Proxies (Core)
-  - Add RealIP middleware that derives client IP from X-Forwarded-For/X-Real-IP based on trusted proxies list.
-  - Rationale: correct rate limiting, logging, and auditing in proxied environments.
-  - Scope: small, net/http-only, zero heavy deps.
-
-- Security Headers (Core)
-  - Middleware to set common security headers: Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, Content-Security-Policy (configurable), Cross-Origin-* headers where applicable.
-  - Rationale: security hardening defaults; lightweight implementation.
-
-- Request Size Limit / Body Limit (Core)
-  - Middleware to cap max request body size (per route or global). Integrate with BindJSON path.
-  - Rationale: protect resources; easy to configure.
-
-- Conditional Requests & ETag helpers (Core)
-  - Utilities/middleware to set ETag/Last-Modified and honor If-None-Match/If-Modified-Since.
-  - Rationale: bandwidth and cache friendliness; simple helper around standard headers.
-
-- Cache-Control utilities (Core)
-  - Small helper to set sane Cache-Control/Expires/Vary headers; optional middleware for common patterns (immutable assets, private, no-store).
-
-- Examples completeness pass (Core + External)
-  - Fill gaps across routing, platform, I/O, middleware, validation, testing.
-
-- API stabilization and docs (Core)
-  - Freeze public surface (App, Ctx, middleware contracts); add godocs and upgrade notes; document performance characteristics and guarantees.
-
-- Interop polish (Core)
-  - Ensure Mount/HandleHTTP edge cases (prefix stripping, double slashes, methodNA/OPTIONS) are fully covered in docs/examples.
-
-### P1 – High-value next
-
-- Form and Query Binding (Core, minimal deps)
-  - Add BindForm (application/x-www-form-urlencoded, multipart/form-data) and BindQuery helpers.
-  - Use standard library where possible; avoid heavy reflection frameworks; keep strict/weak decoding modes consistent with JSON binders.
-
-- Content Negotiation helpers (Core)
-  - Lightweight helper to negotiate content type (Accept header) and respond with chosen renderer (JSON/string/raw); keep renderers opt-in.
-
-- BasicAuth middleware (Core)
-  - Extremely small, optional; useful for admin endpoints and local tools.
-
-- Real-time streaming helpers (External)
-  - Server-Sent Events minimal helper; patterns for chunked streaming and long polling (examples + tiny package if needed).
-
-- Router enhancements (Core)
-  - Optional parameters ergonomics where safe; 404/405 configuration ergonomics; canonical redirect toggles documented.
-
-- Testing helpers (External)
-  - Small testkit around net/http/httptest simplifying handler invocation with Ctx assertions.
-
-### P2 – Nice-to-have / ecosystem
-
-- Brotli compression (External)
-  - Optional middleware using andybalholm/brotli; auto-negotiate between gzip/br.
-
-- Advanced auth (External)
-  - JWT (sign/verify), OAuth2 resource server helpers; kept outside core due to deps and policy surface.
-
-- Metrics and profiling (External)
-  - Prometheus (promhttp) integration patterns, pprof mounting convenience.
-
-- API tooling (External)
-  - OpenAPI/Swagger annotations/export, GraphQL (gqlgen) mounting, grpc-gateway interop examples.
-
-- Session stores (External)
-  - Redis and SQL stores implementing the session Store interface.
+* It integrates **external systems** or standards that evolve independently (OpenTelemetry, Prometheus, Swagger/OpenAPI, Casbin, OAuth/JWT, sessions stores, reverse proxy, websockets/SSE helpers).
+* It is **optional and domain‑specific** (auth strategies, specialized rate‑limiters, analytics, API docs).
+* It carries **non‑trivial configuration** or extra dependencies.
+* There is reasonable diversity in community preferences (choose‑your‑own library).
 
 ---
 
-## 2) Middleware candidates for Core vs External
+# Prioritized Backlog
 
-Guideline:
+**Priorities**
 
-- Core middleware must be lightweight, net/http-only, and depend only on standard library or tiny utility packages.
-- Middleware requiring heavy external deps, complex configuration, or domain-specific policies should live outside the core.
-
-- Core candidates (additions)
-  - RealIP / TrustedProxies: trust configuration + IP extraction
-  - SecurityHeaders: HSTS, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, optional CSP
-  - BodyLimit / RequestSizeLimit
-  - Conditional Requests (ETag/Last-Modified) + If-None-Match/If-Modified-Since handling
-  - BasicAuth (tiny)
-
-- Already in core (present today)
-  - Logger, Recover, CORS, Timeout, OpenTelemetry, Sessions (in-memory), Gzip, Request ID, Rate Limit, Buffer, CSRF, Validator I18n
-
-- External by design
-  - Brotli compression (andybalholm/brotli)
-  - JWT/OAuth2 auth, signed cookies, password hashing
-  - Prometheus metrics, pprof convenience
-  - Tracing backends beyond OTel defaults (vendor-specific presets)
-  - Redis/SQL session stores
-  - WebSocket helpers beyond standard library (gorilla/websocket, nhooyr/websocket)
+* **P0 — Must‑have for the next stable**: correctness, safety, DX essentials; core polish.
+* **P1 — High impact**: ergonomics & widely used middlewares; still small surface.
+* **P2 — Ecosystem**: integrations and optional features; primarily in `goflash/middlewares`.
 
 ---
 
-## 3) Third-party net/http-compatible middleware landscape
+## P0 — Core foundations & HTTP correctness
 
-Indicative options to integrate when core omits functionality. Order reflects rough ecosystem adoption and stability as of 2025; verify star counts and maintenance status before recommending in docs.
+* [ ] **Trusted Proxies & Real IP** *(Core — P0)*
+  **What:** Provide a safe way to determine the client address from `X-Forwarded-For` / `X-Real-IP`, guarded by an allow‑list of trusted proxies.
+  **Why Core:** It’s fundamental HTTP request hygiene behind load balancers/reverse proxies; tiny surface; security‑sensitive.
+  **Precedents:** Chi’s `RealIP` explains trust requirements; widely used across routers. (<https://pkg.go.dev/github.com/go-chi/chi/middleware>)
 
-- CORS
-  - rs/cors – well-known, net/http compatible, simple API, stable
+* [ ] **Security Headers (baseline set)** *(Core — P0)*
+  **What:** Minimal, opt‑in middleware to set sensible defaults (e.g., frame/XFO, nosniff, referrer‑policy, optional CSP passthrough), with overridable config.
+  **Why Core:** Universal safety default; small surface; no external deps.
+  **Precedents:** Echo `Secure`; Fiber `Helmet`; Gin `secure` contrib. (<https://echo.labstack.com/docs/middleware/secure>, <https://docs.gofiber.io/api/middleware/helmet/>)
 
-- CSRF
-  - gorilla/csrf – mature API; note: Gorilla org archives/maintenance status should be checked; alternative below
-  - justinas/nosurf – lightweight, pure net/http, actively used
+* [ ] **Body Size Limit** *(Core — P0)*
+  **What:** Middleware to cap request body size with clear responses when exceeded.
+  **Why Core:** Cross‑cutting guardrail; minuscule API; universally needed.
+  **Precedents:** Echo “Body Limit” built‑in; Fiber has equivalent middleware. (<https://echo.labstack.com/docs/category/middleware>)
 
-- Compression
-  - nytimes/gziphandler – popular gzip handler for net/http
-  - andybalholm/brotli – for Brotli support (with custom handler)
+* [ ] **Conditional Requests (ETag / If‑None‑Match & Last‑Modified / If‑Modified‑Since)** *(Core — P0)*
+  **What:** Helpers to stamp responses and short‑circuit to 304 when validators match; optional weak ETags; safe interaction with static files.
+  **Why Core:** Pure HTTP semantics; small and dependency‑free; reduces unnecessary transfers.
+  **Precedents:** Many frameworks expose ETag utilities (e.g., Fiber ETag). (<https://github.com/pablor21/echo-etag>)
 
-- Rate limiting / throttling
-  - didip/tollbooth – widely used simple rate limiter (net/http)
-  - go-chi/httprate – lightweight middleware based on x/time/rate
-  - throttled/throttled – older, token-bucket algorithms with stores
+* [ ] **Cache‑Control Utilities** *(Core — P0)*
+  **What:** Small helpers to set `Cache-Control`/`Vary` consistently and avoid misconfiguration (e.g., `no-store`, `private`, max‑age patterns).
+  **Why Core:** HTTP semantics; tiny footprint; improves correctness.
+  **Precedents:** Community middlewares show the pattern (e.g., gin “cachecontrol”). (<https://github.com/gin-gonic/contrib>)
 
-- Request ID
-  - go-chi/middleware RequestID – simple UUID-based request ID
+* [ ] **Core API Freeze & Naming Audit** *(Core — P0)*
+  **What:** Finalize v2 naming, context helpers, error hooks, and middleware contracts. Produce a short “Core API reference” in the repo.
+  **Why Core:** Consistency and stability are table stakes.
+  **Precedents:** Current README already frames scope and API; this formalizes it.
 
-- Real IP
-  - tomasen/realip – extract client IP from headers
-  - go-chi/middleware RealIP – similar functionality
+* [ ] **Interop polish (mounting & `http.Handler` composition)** *(Core — P0)*
+  **What:** Ensure `Mount`/`HandleHTTP` docs cover edge cases (prefix stripping, 404/405 behavior, OPTIONS).
+  **Why Core:** Interop is central to Flash’s identity.
+  **Precedents:** README highlights mounting and `net/http` compatibility.
 
-- Security headers
-  - unrolled/secure – battle-tested secure headers for net/http
-
-- Logging
-  - rs/zerolog/hlog – efficient logging helpers for net/http
-  - go-chi/middleware Logger – simple logger
-  - gorilla/handlers – common logging and CORS helpers (check maintenance status)
-
-- Observability
-  - go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp – de facto OTel server instrumentation for net/http
-
-- Metrics
-  - github.com/prometheus/client_golang/prometheus/promhttp – Prometheus HTTP metrics handler
-
-- WebSockets
-  - gorilla/websocket – very popular; stable; widely used
-  - nhooyr.io/websocket – modern alternative; context-aware
-
-Recommendation matrix (high-level):
-
-- Prefer small, widely-used libs with active maintenance and net/http-first APIs.
-- When a core feature overlaps (e.g., gzip, requestid), use GoFlash middleware; otherwise, recommend a third-party with a tiny adapter example in goflash/examples.
+* [ ] **Examples refresh (minimal, real‑world)** *(Core — P0)*
+  **What:** Expand small, copy‑pasteable examples (cookies, static, groups, error handling) aligned with “minimal core + optional middlewares”.
+  **Why Core:** Lowers entry barrier and clarifies the philosophy.
+  **Precedents:** Flash references a separate examples repository.
 
 ---
 
-## 4) Examples roadmap (what’s missing)
+## P1 — Ergonomics & widely used capabilities (Core + Middlewares)
 
-Reference: [goflash/examples](https://github.com/goflash/examples) currently includes categories for Routing, Middleware, Platform, I/O, Validation. Below is a proposed backlog of missing examples to expand breadth and depth. Items marked [core] showcase built-in features; [external] demonstrate third-party interop.
+* [x] **Request ID** *(Core — P1)*
+  **What:** Add a request‑scoped ID header/ctx value; allow passthrough from upstream; configurable header name and generator.
+  **Why Core:** Cross‑cutting and tiny; helps trace a request across logs and systems.
+  **Precedents:** Echo Request ID; Fiber RequestID; `gin-contrib/requestid`. (<https://echo.labstack.com/docs/middleware/request-id>, <https://docs.gofiber.io/api/middleware/requestid/>, <https://github.com/gin-contrib/requestid>)
 
-### Routing
+* [x] **Timeout** *(Core — P1)*
+  **What:** Handler wrapper that enforces a per‑route or global deadline and cancels the request context; configurable error handling.
+  **Why Core:** Universal control‑plane concern; conceptually small; relies only on `context`.
+  **Precedents:** Echo `Context Timeout`; Chi timeout; Gin timeout contrib. (<https://echo.labstack.com/docs/middleware/context-timeout>, <https://github.com/go-chi/chi/blob/master/middleware/timeout.go>)
 
-- Redirects and canonical URLs [core]
-- Trailing slash behavior and 404/405 customization [core]
-- Custom methods and preflight OPTIONS handling [core]
-- Path params: typed parsing (int/uint64/bool/float/UUID) with defaults and error branches [core]
-- Route-level middleware error handling patterns [core]
-- Mounting sub-apps and multiple ServeMux trees [core]
-- JSON and streaming response patterns per route [core]
+* [x] **Recover** *(Core — P1)*
+  **What:** Standard panic recovery with safe response and optional hooks.
+  **Why Core:** Universal safeguard; tiny, dependency‑free.
+  **Precedents:** Built‑in across ecosystems (Echo “Recover”, Chi `Recoverer`). (<https://echo.labstack.com/docs/category/middleware>, <https://pkg.go.dev/github.com/go-chi/chi/middleware>)
 
-### Middleware (security and performance)
+* [x] **Request Logger (structured)** *(Core — P1)*
+  **What:** Minimal, configurable request/response logger that writes to any logger (`slog`/`zap`/`zerolog`) without prescribing formatting; optional correlation with Request ID.
+  **Why Core:** Debuggability baseline; thin seam with pluggable sinks.
+  **Precedents:** All major frameworks ship a simple logger middleware.
 
-- Security headers (HSTS, CSP, etc.) [core]
-- Body size limit and graceful error response [core]
-- RealIP & Trusted proxies configuration [core]
-- Conditional requests: ETag/If-None-Match and Last-Modified/If-Modified-Since [core]
-- BasicAuth for admin endpoints [core]
-- Brotli + gzip content negotiation [external]
-- JWT auth (token verification + claims) [external]
-- Prometheus metrics (promhttp) endpoint [external]
-- pprof mounting under /debug/pprof [external]
+* [x] **CORS** *(Middlewares — P1)*
+  **What:** Highly configurable CORS middleware (origins, methods, headers, credentials, dynamic allow function).
+  **Why Middlewares:** Configuration‑heavy; not every app needs it.
+  **Precedents:** `gin-contrib/cors`, Echo CORS, Fiber CORS.
 
-### Platform
+* [ ] **Compression (gzip + optional Brotli)** *(Middlewares — P1)*
+  **What:** Response compression with sensible defaults and skippers; optional Brotli as separate module.
+  **Why Middlewares:** Optional, with trade‑offs and extra dependencies.
+  **Precedents:** Gin `gzip` contrib, Echo Gzip, Fiber `compress`, Gin Brotli. (<https://github.com/gin-contrib/gzip>, <https://echo.labstack.com/docs/middleware/gzip>, <https://docs.gofiber.io/api/middleware/compress/>)
 
-- TLS + HTTP/2 server setup (production-ready timeouts) [core]
-- HTTP/3 (quic-go http3) quickstart [external]
-- Graceful shutdown with in-flight work and timeouts [core]
-- Zero-downtime restart patterns (systemd, container) [external]
-- Config via env/flags with structured logging (slog) [core]
-- Structured logging field correlation with request ID [core]
-- OpenTelemetry with OTLP exporter (local collector) [external]
+* [ ] **Basic Auth** *(Middlewares — P1)*
+  **What:** Simple HTTP Basic authentication gate for internal endpoints, dev tooling, or proxy‑protected routes.
+  **Why Middlewares:** Optional policy decision; encourage more robust auth in apps.
+  **Precedents:** Gin BasicAuth; Echo Basic Auth; Chi BasicAuth. (<https://gin-gonic.com/en/docs/examples/using-basicauth-middleware/>, <https://echo.labstack.com/docs/middleware/basic-auth>, <https://github.com/go-chi/chi/blob/master/middleware/basic_auth.go>)
 
-### I/O
+* [x] **Static file serving (minimal)** *(Core — P1)*
+  **What:** Thin, documented wrapper for serving directories/files and choosing cache headers; avoid bundling template engines.
+  **Why Core:** Relies on `net/http` primitives; small and universal.
+  **Precedents:** Flash README lists static files as a core capability.
 
-- Multipart form upload with size limits and streaming save [core]
-- Large file streaming with io.Copy and proper headers [core]
-- Range requests and resumable downloads [core]
-- Server-Sent Events (SSE) – ticker and cancellation [external]
-- WebSocket broadcast/chat room with graceful closure [external]
-- Templates: layouts, partials, and caching [external]
-
-### Validation & Binding
-
-- BindForm (urlencoded + multipart) and validation errors mapping [core]
-- BindQuery with typed defaults and error handling [core]
-- Custom validators (e.g., UUID, enum) [external]
-- Sanitization patterns (normalization, trimming) [external]
-
-### Testing & Benchmarks
-
-- Unit testing route handlers with httptest and Ctx assertions [core]
-- Middleware testing: ordering, error propagation, short-circuiting [core]
-- Benchmark harness for typical endpoints (ping, params, JSON) [external]
+* [x] **Validation helpers (bind + validate)** *(Core — P1)*
+  **What:** Keep strict JSON binding with unknown‑fields rejection; ship tiny helpers to integrate with common validation libraries, but don’t embed them.
+  **Why Core:** DX enhancement with small surface; leverages `encoding/json` and interfaces.
+  **Precedents:** Flash README mentions validation helpers and strict binding.
+  **Missing**: [ ] Bind form http multipart and other possible bindings.
 
 ---
 
-## 5) Current state snapshot (for context)
+## P2 — Ecosystem integrations & optional features (primarily `goflash/middlewares`)
 
-### Implemented in core today
+* [x] **OpenTelemetry (tracing/metrics)** *(Middlewares — P2)*
+  **What:** Out‑of‑core instrumentation middleware with clear hooks to enrich spans and attributes; stay aligned with OTel conventions.
+  **Why Middlewares:** External standard that evolves; many apps prefer custom pipelines.
+  **Precedents:** Gin OpenTelemetry community middleware; issue discussion in Flash to move OTel out of core. (<https://github.com/goflash/flash/issues/14>)
 
-- Routing: groups, nested groups, ANY, Handle, Mount/HandleHTTP, static files (single and multi-dir), 404/405 hooks
-- Context helpers: typed Param*/Query*, JSON/String/Send, BindJSON (strict/weak), Set/Get values, status/header helpers, pooled buffers
-- Hooks: OnError, NotFound, MethodNA
-- Logging: slog support and logger-in-context helpers
+* [ ] **Prometheus instrumentation** *(Middlewares — P2)*
+  **What:** HTTP metrics exporter following Prometheus conventions; route label controls; exemplar support when available.
+  **Why Middlewares:** External tool integration; optional by nature.
+  **Precedents:** Echo ships a Prometheus middleware; many routers offer contribs. (<https://echo.labstack.com/docs/category/middleware>)
 
-### Built-in middleware present
+* [ ] **`pprof` exposure** *(Middlewares — P2)*
+  **What:** Small adapter that mounts `net/http/pprof` handlers under a configurable prefix.
+  **Why Middlewares:** Operational/diagnostic, not used in all deployments.
+  **Precedents:** Standard `net/http/pprof`; Echo and Fiber provide wrappers. (<https://pkg.go.dev/net/http/pprof>, <https://docs.gofiber.io/api/middleware/pprof/>)
 
-- Logger, Recover, CORS, Timeout, OpenTelemetry, Sessions (in-memory), Gzip, Request ID, Rate Limit, Buffer, CSRF, Validator I18n
+* [ ] **Reverse proxy / upstream balancer** *(Middlewares — P2)*
+  **What:** HTTP/WS reverse proxy with policy hooks (modify request/response, health checks minimal, simple balancing strategies).
+  **Why Middlewares:** Integration/ops feature; heavier config.
+  **Precedents:** Echo Proxy; Fiber Proxy; Gin examples and third‑party middleware. (<https://echo.labstack.com/docs/middleware/proxy>, <https://docs.gofiber.io/api/middleware/proxy/>, <https://github.com/chenhg5/gin-reverseproxy>)
 
-### Examples present (external repo, non-exhaustive)
+* [x] **CSRF protection** *(Middlewares — P2)*
+  **What:** Token‑based CSRF middleware with cookie/header token strategies and session integration hooks.
+  **Why Middlewares:** Policy‑heavy, interacts with session/cookie design.
+  **Precedents:** Echo CSRF; Fiber CSRF; Gin CSRF packages. (<https://echo.labstack.com/docs/middleware/csrf>, <https://docs.gofiber.io/api/middleware/csrf/>, <https://github.com/utrack/gin-csrf>)
 
-- Routing: basic, any_methods, grouping, group_nested, headers_status, http_mount, method_not_allowed, nethttp_compat, query_params
-- Middleware: cors_timeout, csrf, gzip_requestid_ratelimit, logger_from_context, middleware, sessions
-- Platform: context, context_cancel, custom_logger_zap, error_handling, graceful_shutdown, onerror_notfound, otel
-- I/O: cookies, static, templates, websocket
-- Validation: binding_json, validation, validation_with_i18n
+* [x] **Rate limiting** *(Middlewares — P2)*
+  **What:** Pluggable strategies (fixed window, token bucket) with key extractors (IP, header, custom).
+  **Why Middlewares:** Policy trade‑offs and storage choices vary.
+  **Precedents:** Chi `httprate`; Tollbooth; various Gin/Fiber community modules. ([DeepWiki](https://deepwiki.com/labstack/echo/3-middleware)], [docs.gofiber.io](https://docs.gofiber.io/category/-middleware/)])
+  **Partially Done, needs more strategies**: [ ] Add more strategies to rate limit middleware
+
+* [x] **Sessions** *(Middlewares — P2)*
+  **What:** Session middleware with pluggable stores (memory, Redis, cookie, etc.), secure cookie flags, and rotation hooks.
+  **Why Middlewares:** Storage/backends vary; optional for many APIs.
+  **Precedents:** Echo “Session”; Gin `gin-contrib/sessions`. ([echo.labstack.com](https://echo.labstack.com/docs/category/middleware)])
+  **Partially Done**: [ ] Have only in memory session, needs adapters for different storages
+
+* [ ] **OpenAPI / Swagger UI** *(Middlewares — P2)*
+  **What:** Serve generated OpenAPI docs & UI; conventions for grouping tags and describing errors.
+  **Why Middlewares:** External tooling and preferences differ.
+  **Precedents:** `swaggo` for Gin and Echo; Fiber swagger contrib. ([GitHub](https://github.com/swaggo/gin-swagger)], [docs.gofiber.io](https://docs.gofiber.io/contrib/swagger/)])
+
+* [x] **WebSockets & SSE utilities** *(Middlewares — P2)*
+  **What:** Convenience adaptors and helpers (handshake, upgrade, broadcast patterns; SSE stream helpers).
+  **Why Middlewares:** Optional, library choice varies.
+  **Precedents:** Gorilla WebSocket / `nhooyr/websocket`; SSE libraries and guides. ([GitHub](https://github.com/gorilla/websocket)])
+  **Needs enhancements**: [ ] More examples and helpers
+
+* [ ] **Content negotiation helpers** *(Middlewares — P2)*
+  **What:** Tiny utilities to pick response format based on `Accept` header and route configuration; no templating engines in core.
+  **Why Middlewares:** Optional pattern; keep core minimal.
+  **Precedents:** Frameworks often keep this as middleware or app logic.
+
+* [ ] **Auth strategies (JWT/OAuth2, Key, Casbin)** *(Middlewares — P2)*
+  **What:** Pluggable authentication/authorization middlewares (JWT validation, OAuth2 token verification, RBAC).
+  **Why Middlewares:** Policy‑heavy, many ecosystems.
+  **Precedents:** Echo JWT/Casbin; Chi OAuth packages; numerous Gin contribs. ([echo.labstack.com](https://echo.labstack.com/docs/category/middleware)], [[GoChi Oauth](https://github.com/go-chi/oauth)])
+
+* [ ] **Decompression** *(Middlewares — P2)*
+  **What:** Request body decompression for clients that send gzip/deflate.
+  **Why Middlewares:** Optional feature; explicit opt‑in.
+  **Precedents:** Echo `Decompress` / compression family. ([echo.labstack.com](https://echo.labstack.com/docs/category/middleware)])
 
 ---
 
-## 6) Acceptance criteria and success metrics
+# Triage & Contribution Rules
 
-- v2.0 readiness (P0):
-  - Core: RealIP/TrustedProxies, SecurityHeaders, BodyLimit, Conditional Requests/ETag, Cache helpers
-  - Docs: API docs for all core types and middleware; interop docs; security and performance guides
-  - Examples: at least 70% of “P0/P1 core examples” published in examples repo
-  - Stability: green CI, coverage maintained; zero breaking changes without migration notes
-
-- Ecosystem:
-  - External modules: at least 3 integrations (e.g., Prometheus, Brotli, JWT) showcased with runnable examples
-  - Community feedback incorporated via issues/PRs; publish roadmap and triage cadence
+1. **Open an issue first** describing: scope, config, failure modes, and why it fits **Core** or **Middlewares** per the rules. Link precedents.
+2. **Prefer the smallest viable surface**: a couple of options with sensible defaults.
+3. **No external dependencies in Core.** If a feature requires them, it belongs in `goflash/middlewares`.
+4. **Interoperability beats invention.** If `net/http` already provides a primitive, wrap it cleanly rather than reinventing. ([[Go Packages](https://pkg.go.dev/net/http/pprof?utm_source=chatgpt.com)][23])
+5. **Documentation is part of the task.** Each item should land with a short rationale, configuration table, and one runnable example in the examples repo (no code here in the roadmap). ([[GitHub](https://github.com/goflash/flash)][1])
+6. **Naming & API review**: maintainers review for clarity and alignment with the core philosophy before merge. ([[GitHub](https://github.com/goflash/flash)][1])
 
 ---
 
-## 7) Risks and mitigations
+## Appendix: How to decide fast (flow)
 
-- Scope creep in core: adhere to “standard library first, lightweight only” rule; put heavy features in external modules
-- Maintenance load: prefer tiny deps; leverage widely-used libs for external integrations
-- Security regressions: add security guidance and tests (headers, CSRF, limits)
-- Performance regressions: keep microbenchmarks for JSON, gzip, buffer, routing; track allocations per request
+* **Is it HTTP semantics / basic safety?** → **Core** candidate.
+* **Does it integrate external systems or carry heavy config?** → **Middlewares**.
+* **Could different teams reasonably prefer different libraries?** → **Middlewares**.
+* **Does it require only tiny, stable helpers?** → **Core** candidate.
+* **Is there an existing, well‑known precedent we can mirror?** → Reuse the pattern; link the source in your proposal.
+
+---
+
+### Notes on current state vs. this roadmap
+
+* Flash’s README lists a broad set of capabilities, including some integrations that **this roadmap recommends hosting in `goflash/middlewares`** (e.g., OpenTelemetry, exporters, advanced reverse proxying, Swagger UI). This keeps the core consistent with the “minimal, explicit” philosophy, while still **embracing a rich ecosystem** around Flash. Track and coordinate any relocations via issues/PRs.
+
+---
+
+## Why Flash “has a place in the sun”
+
+Flash deliberately **combines the best parts** of today’s popular stacks:
+
+* **Gin’s reliability and `net/http` compatibility** (interop, context, HTTP/2 semantics).
+* **Fiber’s ergonomic developer experience** (clean routing, expressive middleware patterns).
+* **Flash’s twist**: **a minimal core** with **well‑defined boundaries** and a **first‑class middlewares ecosystem**. This ensures small, predictable APIs in core while still letting teams opt into powerful features when they need them.
