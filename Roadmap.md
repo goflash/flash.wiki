@@ -40,35 +40,35 @@ Use this checklist when proposing/adding functionality:
 
 ## P0 — Core foundations & HTTP correctness
 
-* [ ] **Trusted Proxies & Real IP** *(Core — P0)*
-  **What:** Provide a safe way to determine the client address from `X-Forwarded-For` / `X-Real-IP`, guarded by an allow‑list of trusted proxies.
-  **Why Core:** It’s fundamental HTTP request hygiene behind load balancers/reverse proxies; tiny surface; security‑sensitive.
-  **Precedents:** Chi’s `RealIP` explains trust requirements; widely used across routers. (<https://pkg.go.dev/github.com/go-chi/chi/middleware>)
+* [ ] **[Trusted Proxies & Real IP (Core — P0)](https://github.com/goflash/flash/issues/27)**
+  - **What:** Provide a safe way to determine the client address from `X-Forwarded-For` / `X-Real-IP`, guarded by an allow‑list of trusted proxies.
+  - **Why Core:** It’s fundamental HTTP request hygiene behind load balancers/reverse proxies; tiny surface; security‑sensitive.
+  - **Precedents:** Chi’s `RealIP` explains trust requirements; widely used across routers. (<https://pkg.go.dev/github.com/go-chi/chi/middleware>)
 
-* [ ] **Security Headers (baseline set)** *(Core — P0)*
-  **What:** Minimal, opt‑in middleware to set sensible defaults (e.g., frame/XFO, nosniff, referrer‑policy, optional CSP passthrough), with overridable config.
-  **Why Core:** Universal safety default; small surface; no external deps.
-  **Precedents:** Echo `Secure`; Fiber `Helmet`; Gin `secure` contrib. (<https://echo.labstack.com/docs/middleware/secure>, <https://docs.gofiber.io/api/middleware/helmet/>)
+* [ ] **[Security Headers (baseline set)(Core — P0)](https://github.com/goflash/flash/issues/28)**
+  - **What:** Minimal, opt‑in middleware to set sensible defaults (e.g., frame/XFO, nosniff, referrer‑policy, optional CSP passthrough), with overridable config.
+  - **Why Core:** Universal safety default; small surface; no external deps.
+  - **Precedents:** Echo `Secure`; Fiber `Helmet`; Gin `secure` contrib. (<https://echo.labstack.com/docs/middleware/secure>, <https://docs.gofiber.io/api/middleware/helmet/>)
 
-* [ ] **Body Size Limit** *(Core — P0)*
-  **What:** Middleware to cap request body size with clear responses when exceeded.
-  **Why Core:** Cross‑cutting guardrail; minuscule API; universally needed.
-  **Precedents:** Echo “Body Limit” built‑in; Fiber has equivalent middleware. (<https://echo.labstack.com/docs/category/middleware>)
+* [ ] **[Body Size Limit (Core — P0)](https://github.com/goflash/flash/issues/29)**
+  - **What:** Middleware to cap request body size with clear responses when exceeded.
+  - **Why Core:** Cross‑cutting guardrail; minuscule API; universally needed.
+  - **Precedents:** Echo “Body Limit” built‑in; Fiber has equivalent middleware. (<https://echo.labstack.com/docs/category/middleware>)
 
-* [ ] **Conditional Requests (ETag / If‑None‑Match & Last‑Modified / If‑Modified‑Since)** *(Core — P0)*
-  **What:** Helpers to stamp responses and short‑circuit to 304 when validators match; optional weak ETags; safe interaction with static files.
-  **Why Core:** Pure HTTP semantics; small and dependency‑free; reduces unnecessary transfers.
-  **Precedents:** Many frameworks expose ETag utilities (e.g., Fiber ETag). (<https://github.com/pablor21/echo-etag>)
+* [ ] **[Conditional Requests (ETag / If‑None‑Match & Last‑Modified / If‑Modified‑Since) (Core — P0)](https://github.com/goflash/flash/issues/30)**
+  - **What:** Helpers to stamp responses and short‑circuit to 304 when validators match; optional weak ETags; safe interaction with static files.
+  - **Why Core:** Pure HTTP semantics; small and dependency‑free; reduces unnecessary transfers.
+  - **Precedents:** Many frameworks expose ETag utilities (e.g., Fiber ETag). (<https://github.com/pablor21/echo-etag>)
 
-* [ ] **Cache‑Control Utilities** *(Core — P0)*
-  **What:** Small helpers to set `Cache-Control`/`Vary` consistently and avoid misconfiguration (e.g., `no-store`, `private`, max‑age patterns).
-  **Why Core:** HTTP semantics; tiny footprint; improves correctness.
-  **Precedents:** Community middlewares show the pattern (e.g., gin “cachecontrol”). (<https://github.com/gin-gonic/contrib>)
+* [ ] **[Cache‑Control Utilities (Core — P0)](https://github.com/goflash/flash/issues/31)**
+  - **What:** Small helpers to set `Cache-Control`/`Vary` consistently and avoid misconfiguration (e.g., `no-store`, `private`, max‑age patterns).
+  - **Why Core:** HTTP semantics; tiny footprint; improves correctness.
+  - **Precedents:** Community middlewares show the pattern (e.g., gin “cachecontrol”). (<https://github.com/gin-gonic/contrib>)
 
-* [ ] **Core API Freeze & Naming Audit** *(Core — P0)*
-  **What:** Finalize v2 naming, context helpers, error hooks, and middleware contracts. Produce a short “Core API reference” in the repo.
-  **Why Core:** Consistency and stability are table stakes.
-  **Precedents:** Current README already frames scope and API; this formalizes it.
+* [ ] **[Core API Freeze & Naming Audit (Core — P0)](https://github.com/goflash/flash/issues/32)**
+  - **What:** Finalize v2 naming, context helpers, error hooks, and middleware contracts. Produce a short “Core API reference” in the repo.
+  - **Why Core:** Consistency and stability are table stakes.
+  - **Precedents:** Current README already frames scope and API; this formalizes it.
 
 * [ ] **Interop polish (mounting & `http.Handler` composition)** *(Core — P0)*
   **What:** Ensure `Mount`/`HandleHTTP` docs cover edge cases (prefix stripping, 404/405 behavior, OPTIONS).
