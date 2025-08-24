@@ -26,6 +26,11 @@ Use this checklist when proposing/adding functionality:
 * It carries **non‑trivial configuration** or extra dependencies.
 * There is reasonable diversity in community preferences (choose‑your‑own library).
 
+**Where to push middlewares (repo layout):**
+
+* **Any external dependency → dedicated repo.** If a middleware imports anything beyond the Go standard library, publish it in its **own repository** under the org (e.g., `goflash/flash-<middleware>`). Link or index it from `goflash/middlewares` as needed.
+* **No external dependencies → shared repo OK.** Dependency‑free, small middlewares may live in **`goflash/middlewares`** (or in **Core** if they satisfy the Core checklist above).
+
 ---
 
 # Prioritized Backlog
@@ -202,7 +207,7 @@ Use this checklist when proposing/adding functionality:
 
 1. **Open an issue first** describing: scope, config, failure modes, and why it fits **Core** or **Middlewares** per the rules. Link precedents.
 2. **Prefer the smallest viable surface**: a couple of options with sensible defaults.
-3. **No external dependencies in Core.** If a feature requires them, it belongs in `goflash/middlewares`.
+3. **No external dependencies in Core.** If a middleware/feature has **any external dependency**, it **must live in its own repository** under `goflash/*` (e.g., `goflash/flash-<name>`). Dependency‑free, small middlewares can live in `goflash/middlewares`.
 4. **Interoperability beats invention.** If `net/http` already provides a primitive, wrap it cleanly rather than reinventing.
 5. **Documentation is part of the task.** Each item should land with a short rationale, configuration table, and one runnable example in the examples repo (no code here in the roadmap).
 6. **Naming & API review**: maintainers review for clarity and alignment with the core philosophy before merge.
@@ -212,10 +217,27 @@ Use this checklist when proposing/adding functionality:
 ## Appendix: How to decide fast (flow)
 
 * **Is it HTTP semantics / basic safety?** → **Core** candidate.
+* **Does it import anything beyond the standard library?** → **Middleware in its own repo** under `goflash/*`.
 * **Does it integrate external systems or carry heavy config?** → **Middlewares**.
 * **Could different teams reasonably prefer different libraries?** → **Middlewares**.
 * **Does it require only tiny, stable helpers?** → **Core** candidate.
 * **Is there an existing, well‑known precedent we can mirror?** → Reuse the pattern; link the source in your proposal.
+
+**Visual flow (decision tree):**
+
+- Start: **Proposed feature**
+  - Is it **HTTP semantics / basic safety**?
+    - **Yes** → **Core** candidate.
+    - **No** →
+      - Does it **import anything beyond the standard library**?
+        - **Yes** → **Middleware in its own repo** under `goflash/*`.
+        - **No** →
+          - Does it **integrate external systems** (OTel, Prometheus, OpenAPI, Casbin, sessions stores) **or carry heavy configuration**?
+            - **Yes** → **Middlewares** (or **its own repo** if/when external deps appear).
+            - **No** →
+              - Do **different teams reasonably prefer different libraries** for this concern?
+                - **Yes** → **Middlewares**.
+                - **No** → **Small, stable helper** → **Core** candidate.
 
 ---
 
@@ -226,3 +248,24 @@ Flash deliberately **combines the best parts** of today’s popular stacks:
 * **Gin’s reliability and `net/http` compatibility** (interop, context, HTTP/2 semantics).
 * **Fiber’s ergonomic developer experience** (clean routing, expressive middleware patterns).
 * **Flash’s twist**: **a minimal core** with **well‑defined boundaries** and a **first‑class middlewares ecosystem**. This ensures small, predictable APIs in core while still letting teams opt into powerful features when they need them.
+
+**Compared with Chi**
+
+* **Philosophy overlap:** Both are `net/http`‑first and favor small, composable building blocks. Flash aligns with this but adds an explicit, documented **Core vs. Middlewares** decision model and contributor flow.
+* **Repository strategy:** Chi keeps most official middlewares in the main repo; Flash enforces **“any external dependency → its own repo”**, enabling decoupled versioning and clearer optionality, while tiny/no‑dep utilities can live in `goflash/middlewares`.
+* **DX stance:** Chi intentionally avoids batteries; Flash similarly keeps core tiny but ships **strict bind helpers** (unknown‑fields rejection) and a **sink‑agnostic structured logger** seam (`slog`/`zap`/`zerolog`) without locking you in.
+* **Adoption posture:** If you want chi‑style primitives with a **hard boundary** around dependencies and an **explicit ecosystem layout**, Flash gives you that out of the box.
+
+**Compared with Echo**
+
+* **Interoperability:** Echo uses a richer, custom `Context` and a batteries‑included approach; Flash stays **strictly stdlib** for maximum drop‑in **`http.Handler`** interoperability and simpler mental model.
+* **Surface area:** Echo provides many built‑ins (templates, validators, large middleware catalog). Flash prefers **opt‑in via middlewares** and **separate repos** for anything with external deps—keeping the **core API smaller and more stable**.
+* **Customization:** Echo’s defaults are convenient for quick starts; Flash targets teams that want **fine‑grained control**, predictable HTTP semantics, and a curated, composable middleware story.
+
+**TL;DR**
+
+Choose **Flash** when you want:
+* **stdlib‑pure core**, with **clear boundaries** and **no external deps** in core.
+* A **decision tree** that keeps optional features modular (per‑middleware repos).
+* **Predictable HTTP semantics** and **easy interop** with existing `net/http` code.
+* A lean surface that scales from small services to large systems without framework lock‑in.
